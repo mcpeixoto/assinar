@@ -66,7 +66,7 @@ def safe_name(name, used):
     return final
 
 
-def wait(process, pairs, timestamp, interval=1.0, settle=SETTLE_S):
+def wait(process, pairs, timestamp, interval=1.0, settle=SETTLE_S, step=None):
     """Until every file is signed and quiet for `settle` seconds, or until the app closes."""
     previous, since = None, time.monotonic()
     while process.poll() is None:
@@ -77,6 +77,8 @@ def wait(process, pairs, timestamp, interval=1.0, settle=SETTLE_S):
             if all(defect(o, s, timestamp) is None for o, s in pairs):
                 return
             since = time.monotonic()
+        if step and None in snapshot:
+            step()
         time.sleep(interval)
 
 
@@ -88,8 +90,11 @@ def check(todo):
             raise AssinarError("encrypted", name=pdf.name)
 
 
-def sign(todo, program, reason="", location="", timestamp=False, launch=subprocess.Popen, **waiting):
-    """Sign {pdf: target}. Returns ({pdf: (message key, values)} for the failures, folder with leftovers or None)."""
+def sign(todo, program, reason="", location="", timestamp=False, launch=subprocess.Popen, *, session=None, **waiting):
+    """Sign {pdf: target}. Returns ({pdf: (message key, values)} for the failures, folder with leftovers or None).
+
+    With a `session` (see terminal.py) the app is operated from the terminal; without one, the signer uses its window.
+    """
     check(todo)
     WORK_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
     work = Path(tempfile.mkdtemp(dir=WORK_DIR))
@@ -102,12 +107,23 @@ def sign(todo, program, reason="", location="", timestamp=False, launch=subproce
         copy = in_dir / f"{name}.pdf"
         shutil.copyfile(pdf, copy)
         jobs.append((pdf, target, copy, out_dir / f"{name}_signed.pdf"))  # the suffix is the app's
-    process = None
+    process = stopped = None
     try:
         process = launch(app.command(program, [j[2] for j in jobs], out_dir, reason, location, timestamp),
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if session:
+            session.start(process)
+            waiting = {"interval": 0.3, **waiting, "step": session.step}
         wait(process, [(j[2], j[3]) for j in jobs], timestamp, **waiting)
+    except AssinarError as e:
+        stopped = e  # whatever was signed before it is still delivered below
+    except BaseException:
+        if not any(out_dir.iterdir()):
+            shutil.rmtree(work)
+        raise
     finally:
+        if session:
+            session.close()
         if process is not None and process.poll() is None:
             process.terminate()
             process.wait(timeout=20)
@@ -124,4 +140,6 @@ def sign(todo, program, reason="", location="", timestamp=False, launch=subproce
     if any(out_dir.iterdir()):
         return failures, out_dir
     shutil.rmtree(work)
+    if stopped and len(failures) == len(jobs):
+        raise stopped
     return failures, None

@@ -25,6 +25,7 @@ MESSAGES = {
     "h_reason": ("reason recorded in the signature", "motivo registado na assinatura"),
     "h_location": ("location recorded in the signature", "local registado na assinatura"),
     "h_timestamp": ("add a timestamp and check that it is there", "pede selo temporal e confirma que lá está"),
+    "h_window": ("use the app's own window instead of the terminal", "usa a janela da app em vez do terminal"),
     "h_dry": ("show what would be signed and stop", "mostra o que ia assinar e termina"),
     "h_json": ("print the result as JSON", "escreve o resultado em JSON"),
     "h_lang": ("language of the messages", "língua das mensagens"),
@@ -39,14 +40,23 @@ MESSAGES = {
     "output": ("output", "destino"),
     "failed": ("FAILED", "FALHOU"),
     "ok": ("ok", "ok"),
-    "steps": ("\nIn the window that opened:\n"
+    "steps": ("\nAutenticação.gov is opening, which can take half a minute. In its window:\n"
               "  1. check the PDFs and where the seal goes;\n"
               "  2. choose «Assinar com Chave Móvel Digital», then enter your number and PIN;\n"
               "  3. approve in the Autenticação.gov app on your phone, or ask for an SMS and type the code.",
-              "\nNa janela que abriu:\n"
+              "\nA Autenticação.gov está a abrir, o que pode demorar meio minuto. Na janela dela:\n"
               "  1. confere os PDFs e a posição do selo;\n"
               "  2. escolhe «Assinar com Chave Móvel Digital» e põe o número e o PIN;\n"
               "  3. aprova na app Autenticação.gov do telemóvel, ou pede um SMS e escreve o código."),
+    "ask_pin": ("Signature PIN (entering it signs the PDFs above): ",
+                "PIN de assinatura (ao escrevê-lo, assinas os PDFs acima): "),
+    "t_opening": ("Opening Autenticação.gov. Leave the keyboard alone until the next line…",
+                  "A abrir a Autenticação.gov. Não uses o teclado até à próxima linha…"),
+    "t_approve": ("Approve on your phone. Or type the 6-digit code here; `s` sends it by SMS.",
+                  "Aprova no telemóvel. Ou escreve aqui o código de 6 dígitos; `s` envia-o por SMS."),
+    "t_code_sms": ("SMS requested. Type the 6-digit code:", "SMS pedido. Escreve o código de 6 dígitos:"),
+    "t_code_help": ("Type the 6 digits, or `s` for an SMS.", "Escreve os 6 dígitos, ou `s` para receber um SMS."),
+    "t_finishing": ("Waiting for the signed files…", "À espera dos ficheiros assinados…"),
     "phone_copied": ("Your phone number is on the clipboard.", "O teu número está copiado: é só colar."),
     "leftovers": ("Files left in {path}", "Ficheiros por arrumar em {path}"),
     "cancelled": ("Cancelled.", "Cancelado."),
@@ -73,6 +83,7 @@ MESSAGES = {
     "d_app": ("Autenticação.gov app", "App Autenticação.gov"),
     "d_pdfsig": ("pdfsig (poppler)", "pdfsig (poppler)"),
     "d_closed": ("App is closed", "App está fechada"),
+    "d_access": ("Terminal may operate the app (Accessibility)", "O terminal pode comandar a app (Acessibilidade)"),
     "d_phone": ("Phone number saved (optional)", "Número de telemóvel guardado (opcional)"),
     "missing": ("missing", "falta"),
     "yes": ("yes", "sim"),
@@ -100,6 +111,19 @@ MESSAGES = {
                "Falta a app Autenticação.gov. Descarrega-a em https://www.autenticacao.gov.pt/cc-aplicacao"),
     "app_open": ("Autenticação.gov is already open. Close it and try again.",
                  "A Autenticação.gov já está aberta. Fecha-a e repete."),
+    "no_access": ("To sign in the terminal, allow it under System Settings › Privacy & Security › Accessibility and "
+                  "try again. Or use --window.",
+                  "Para assinar no terminal, autoriza-o em Definições do Sistema › Privacidade e Segurança › "
+                  "Acessibilidade e repete. Ou usa --janela."),
+    "bad_pin": ("The PIN has 4 to 8 digits. Nothing was sent.", "O PIN tem 4 a 8 dígitos. Nada foi enviado."),
+    "app_says": ("Autenticação.gov says: {message}", "A Autenticação.gov diz: {message}"),
+    "app_silent": ("Autenticação.gov stopped without signing. Try again with --window.",
+                   "A Autenticação.gov parou sem assinar. Repete com --janela."),
+    "app_closed": ("Autenticação.gov closed before signing.", "A Autenticação.gov fechou antes de assinar."),
+    "app_changed": ("Autenticação.gov did not respond as expected. Try again with --window.",
+                    "A Autenticação.gov não respondeu como esperado. Repete com --janela."),
+    "keys_mixed": ("Something was typed while the app was opening, so nothing was signed. Try again.",
+                   "Alguma tecla foi parar à app enquanto abria, por isso nada foi assinado. Repete."),
     "bad_phone": ("Not a Portuguese mobile number: it should have 9 digits and start with 9.",
                   "Número inválido: tem de ser um telemóvel português, com 9 dígitos a começar por 9."),
 }
