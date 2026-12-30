@@ -1,0 +1,24 @@
+[project]
+name = "assinar"
+version = "0.1.0"
+description = "Sign PDFs in batch with Portugal's Chave Móvel Digital, through the official Autenticação.gov app"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+
+[project.scripts]
+assinar = "assinar:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+include = ["assinar.py"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
