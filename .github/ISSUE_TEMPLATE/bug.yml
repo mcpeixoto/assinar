@@ -1,0 +1,19 @@
+name: Bug report / Erro
+description: Something does not work / Alguma coisa não funciona
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach signed documents: they contain personal data.
+        Não anexes documentos assinados: têm dados pessoais.
+  - type: textarea
+    attributes:
+      label: What happened? / O que aconteceu?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Output of `assinar doctor` / Resultado de `assinar diagnostico`
+      render: text
+    validations:
+      required: true

@@ -1,0 +1,136 @@
+"""Every sentence shown to the user, in English and European Portuguese."""
+import os
+import re
+import subprocess
+import sys
+
+from . import config
+
+LANGS = ("en", "pt")
+
+MESSAGES = {
+    # help
+    "about": ("Sign and verify PDFs with Chave Móvel Digital, through the official Autenticação.gov app.",
+              "Assina e verifica PDFs com a Chave Móvel Digital, através da app oficial Autenticação.gov."),
+    "h_commands": ("commands", "comandos"),
+    "h_default": ("With no command, `assinar FILES` signs them.", "Sem comando, `assinar FICHEIROS` assina-os."),
+    "h_sign": ("sign PDFs", "assina PDFs"),
+    "h_verify": ("check the signatures in PDFs", "verifica as assinaturas de PDFs"),
+    "h_doctor": ("check that everything needed is in place", "confirma que está tudo pronto para assinar"),
+    "h_config": ("show or change settings", "mostra ou muda as definições"),
+    "h_paths": ("PDFs, or folders with PDFs", "PDFs ou pastas com PDFs"),
+    "h_recursive": ("include subfolders", "inclui as subpastas"),
+    "h_output": ("output folder (default: `signed` next to the PDFs)",
+                 "pasta de destino (por omissão, `signed` ao lado dos PDFs)"),
+    "h_reason": ("reason recorded in the signature", "motivo registado na assinatura"),
+    "h_location": ("location recorded in the signature", "local registado na assinatura"),
+    "h_timestamp": ("add a timestamp and check that it is there", "pede selo temporal e confirma que lá está"),
+    "h_dry": ("show what would be signed and stop", "mostra o que ia assinar e termina"),
+    "h_json": ("print the result as JSON", "escreve o resultado em JSON"),
+    "h_lang": ("language of the messages", "língua das mensagens"),
+    "h_set_phone": ("ask for your phone number and save it", "pede o número de telemóvel e guarda-o"),
+    "h_forget_phone": ("delete the saved phone number", "apaga o número de telemóvel guardado"),
+    "h_set_lang": ("save the language", "guarda a língua"),
+    "h_help": ("show this help", "mostra esta ajuda"),
+    "h_version": ("show the version", "mostra a versão"),
+    # signing
+    "to_sign": ("to sign", "para assinar"),
+    "already": ("already signed", "já assinado"),
+    "output": ("output", "destino"),
+    "failed": ("FAILED", "FALHOU"),
+    "ok": ("ok", "ok"),
+    "steps": ("\nIn the window that opened:\n"
+              "  1. check the PDFs and where the seal goes;\n"
+              "  2. choose «Assinar com Chave Móvel Digital», then enter your number and PIN;\n"
+              "  3. approve in the Autenticação.gov app on your phone, or ask for an SMS and type the code.",
+              "\nNa janela que abriu:\n"
+              "  1. confere os PDFs e a posição do selo;\n"
+              "  2. escolhe «Assinar com Chave Móvel Digital» e põe o número e o PIN;\n"
+              "  3. aprova na app Autenticação.gov do telemóvel, ou pede um SMS e escreve o código."),
+    "phone_copied": ("Your phone number is on the clipboard.", "O teu número está copiado: é só colar."),
+    "leftovers": ("Files left in {path}", "Ficheiros por arrumar em {path}"),
+    "cancelled": ("Cancelled.", "Cancelado."),
+    # defects
+    "not_signed": ("not signed", "não foi assinado"),
+    "not_original": ("the content does not match the original", "o conteúdo não corresponde ao original"),
+    "no_new_signature": ("no new signature", "não tem assinatura nova"),
+    "invalid": ("the signature is not valid", "a assinatura não é válida"),
+    "no_timestamp": ("signed, but without a timestamp", "assinado, mas sem selo temporal"),
+    "target_appeared": ("{target} appeared meanwhile; the signed copy is in {signed}",
+                        "{target} apareceu entretanto; o assinado ficou em {signed}"),
+    # verify
+    "v_none": ("no signatures", "sem assinaturas"),
+    "v_valid": ("valid", "válida"),
+    "v_invalid": ("NOT VALID", "NÃO VÁLIDA"),
+    "v_partial": ("the file was changed or signed again afterwards",
+                  "o ficheiro foi alterado ou assinado de novo depois"),
+    "v_timestamped": ("timestamped", "com selo temporal"),
+    "v_note": ("This checks integrity, not who issued the certificate. For that, use "
+               "https://validador.autenticacao.gov.pt/validation",
+               "Isto verifica a integridade, não quem emitiu o certificado. Para isso, usa "
+               "https://validador.autenticacao.gov.pt/validation"),
+    # doctor and config
+    "d_app": ("Autenticação.gov app", "App Autenticação.gov"),
+    "d_pdfsig": ("pdfsig (poppler)", "pdfsig (poppler)"),
+    "d_closed": ("App is closed", "App está fechada"),
+    "d_phone": ("Phone number saved (optional)", "Número de telemóvel guardado (opcional)"),
+    "missing": ("missing", "falta"),
+    "yes": ("yes", "sim"),
+    "no": ("no", "não"),
+    "ask_phone": ("Phone number for Chave Móvel Digital: ", "Telemóvel da Chave Móvel Digital: "),
+    "saved": ("Saved in {path}", "Guardado em {path}"),
+    "c_phone": ("phone", "telemóvel"),
+    "c_lang": ("language", "língua"),
+    "c_auto": ("automatic", "automática"),
+    # errors
+    "error": ("Error", "Erro"),
+    "not_pdf": ("Not a PDF or a folder: {path}", "Não é um PDF nem uma pasta: {path}"),
+    "nothing": ("No PDFs found.", "Não há PDFs."),
+    "same_name": ("Two files would be saved as {name}. Sign them separately.",
+                  "Dois ficheiros ficariam com o nome {name}. Assina-os em separado."),
+    "exists": ("{path} already exists and is not this document signed. Move it or choose another --output.",
+               "{path} já existe e não é este documento assinado. Muda-o de sítio ou escolhe outro --destino."),
+    "too_many": ("The app takes up to {limit} files at a time; there are {count}.",
+                 "A app aceita {limit} ficheiros de cada vez; são {count}."),
+    "encrypted": ("{name} is encrypted, and the app cannot sign encrypted PDFs.",
+                  "{name} está encriptado e a app não assina PDFs encriptados."),
+    "no_pdfsig": ("pdfsig is missing. Install poppler: brew install poppler",
+                  "Falta o pdfsig. Instala o poppler: brew install poppler"),
+    "no_app": ("The Autenticação.gov app is missing. Get it at https://www.autenticacao.gov.pt/cc-aplicacao",
+               "Falta a app Autenticação.gov. Descarrega-a em https://www.autenticacao.gov.pt/cc-aplicacao"),
+    "app_open": ("Autenticação.gov is already open. Close it and try again.",
+                 "A Autenticação.gov já está aberta. Fecha-a e repete."),
+    "bad_phone": ("Not a Portuguese mobile number: it should have 9 digits and start with 9.",
+                  "Número inválido: tem de ser um telemóvel português, com 9 dígitos a começar por 9."),
+}
+
+_lang = "en"
+
+
+def _macos_language():
+    if sys.platform != "darwin":
+        return ""
+    r = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True)
+    found = re.search(r'"?([A-Za-z]{2})[-_"\n,]', r.stdout)
+    return found[1] if found else ""
+
+
+def detect(explicit=None):
+    """--lang, then ASSINAR_LANG, saved setting, shell locale, macOS language, and English last."""
+    shell = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+    if shell.split(".")[0] in ("C", "POSIX"):
+        shell = ""
+    for choice in (explicit, os.environ.get("ASSINAR_LANG"), config.load().get("lang")):
+        if choice and choice[:2].lower() in LANGS:
+            return choice[:2].lower()
+    system = (shell or _macos_language())[:2].lower()
+    return system if system in LANGS else "en"
+
+
+def use(lang):
+    global _lang
+    _lang = lang
+
+
+def t(key, **values):
+    return MESSAGES[key][LANGS.index(_lang)].format(**values)

@@ -1,56 +1,104 @@
 # assinar
 
-Assina uma pasta inteira de PDFs com a Chave Móvel Digital, com um só PIN e uma só aprovação.
+[![CI](https://github.com/mcpeixoto/assinar/actions/workflows/ci.yml/badge.svg)](https://github.com/mcpeixoto/assinar/actions/workflows/ci.yml)
 
-*Sign a folder of PDFs with Portugal's Chave Móvel Digital, through the official desktop app. macOS only.*
+**English** · [Português](README.pt.md)
 
-```bash
-assinar proposta/
+Sign a whole folder of PDFs with Portugal's [Chave Móvel Digital](https://www.autenticacao.gov.pt/a-chave-movel-digital),
+entering your PIN once and approving once.
+
+```console
+$ assinar bid/
+to sign         Form.pdf
+to sign         Price proposal.pdf
+output          /Users/ana/bid/signed
+
+In the window that opened:
+  1. check the PDFs and where the seal goes;
+  2. choose «Assinar com Chave Móvel Digital», then enter your number and PIN;
+  3. approve in the Autenticação.gov app on your phone, or ask for an SMS and type the code.
+ok  /Users/ana/bid/signed/Form.pdf
+ok  /Users/ana/bid/signed/Price proposal.pdf
 ```
 
-1. Abre a app oficial Autenticação.gov com todos os PDFs carregados.
-2. Escolhes **Assinar com Chave Móvel Digital** e pões o número e o PIN.
-3. Aprovas no telemóvel, na app Autenticação.gov. Se preferires, carregas em enviar SMS e escreves o código.
-4. O comando verifica cada assinatura, fecha a app e guarda os PDFs em `proposta/assinados/`, com o nome original.
+`assinar` (Portuguese for *to sign*) opens the official Autenticação.gov desktop app with your files loaded, waits while
+you sign, checks every signature, and saves the results under their original names.
 
-## Instalar
+## Install
 
-Precisas de macOS, da [Autenticação.gov](https://www.autenticacao.gov.pt/cc-aplicacao) e da assinatura da Chave
-Móvel Digital [ativa](https://www.gov.pt/pt/servicos/ativar-a-assinatura-digital-da-chave-movel-digital-cmd-).
+You need macOS, the [Autenticação.gov app](https://www.autenticacao.gov.pt/cc-aplicacao), and a Chave Móvel Digital with
+[signing turned on](https://www.gov.pt/pt/servicos/ativar-a-assinatura-digital-da-chave-movel-digital-cmd-).
 
 ```bash
 brew install poppler uv
 uv tool install git+https://github.com/mcpeixoto/assinar
+assinar doctor
 ```
 
-## Opções
+Linux should work when `eidguiV2` is on your `PATH`, but nobody has tested it yet. Windows is not supported.
 
-| Opção | O que faz |
-|---|---|
-| `--ver` | Mostra o que ia assinar e sai |
-| `--selo` | Pede selo temporal e confirma que ficou no ficheiro |
-| `-m`, `-l` | Motivo e local |
-| `-d` | Pasta de destino |
-| `--guardar-numero` | Guarda o número de telemóvel, que passa a estar copiado quando a app abre |
+## Commands
 
-## Segurança
+| Command | Portuguese name | What it does |
+|---|---|---|
+| `assinar FILES` or `assinar sign FILES` | `assinar assinar` | Sign PDFs and folders of PDFs |
+| `assinar verify FILES` | `verificar` | List who signed each PDF, when, and whether the signature is intact |
+| `assinar doctor` | `diagnostico` | Check that everything needed is installed |
+| `assinar config` | `definicoes` | Show or change the saved phone number and language |
 
-- O comando **não pede, não lê e não guarda o PIN nem o código**. O PIN escreve-se na janela oficial.
-- Não há opção para automatizar a aprovação, nem vai haver. Uma assinatura qualificada vale como a manuscrita e tem de
-  ficar sob controlo exclusivo de quem assina ([eIDAS, artigo 26.º](https://eur-lex.europa.eu/eli/reg/2014/910/oj)).
-- Um ficheiro só é entregue se for o original, byte por byte, mais uma assinatura nova e válida.
-- A validade é verificada com o `pdfsig` e cobre a integridade, não a cadeia de confiança. Para essa, usa o
-  [validador oficial](https://validador.autenticacao.gov.pt/validation).
-- O número fica em `~/.config/assinar/config.json`, só legível por ti.
+Options for signing:
 
-## Limites
+| Option | Portuguese name | What it does |
+|---|---|---|
+| `-n`, `--dry-run` | `--ver` | Show what would be signed and stop |
+| `-r`, `--recursive` | `--subpastas` | Include subfolders and keep their structure |
+| `-o`, `--output DIR` | `--destino` | Output folder. The default is `signed` next to the PDFs |
+| `-t`, `--timestamp` | `--selo` | Add a timestamp and check that it is in the file |
+| `-m`, `--reason TEXT` | `--motivo` | Reason recorded in the signature |
+| `-l`, `--location TEXT` | `--local` | Location recorded in the signature |
+| `--json` | | Print the result as JSON |
 
-- Até 100 PDFs por lote, o limite da app. PDFs encriptados não são aceites.
-- O selo visível fica na mesma posição em todos os PDFs do lote.
-- A Autenticação.gov tem de estar fechada antes de correr o comando.
+**Language.** Messages follow your system: Portuguese if it is in Portuguese, English otherwise. Use `--lang en|pt` for one
+run, or `assinar config --set-lang pt` to keep it. Both sets of names always work.
 
-## Com agentes de IA
+**Phone number.** The app forgets your number when it closes. `assinar config --set-phone` saves it, and from then on it
+is on the clipboard when the window opens.
 
-Um agente pode preparar os PDFs e correr `assinar pasta/`. Quem confere, põe o PIN e aprova é a pessoa que assina.
+**Exit codes.** `0` everything is signed or valid, `1` something is not, `2` it could not run, `130` cancelled.
 
-Projeto independente, sem ligação à AMA, à ARTE ou ao Estado Português. Licença MIT.
+## Security
+
+- `assinar` never asks for, reads or stores your PIN or confirmation code. You type the PIN in the official window.
+- Approval cannot be automated, and pull requests that add it will be declined. A qualified signature is worth the same
+  as a handwritten one and must stay under the signer's sole control
+  ([eIDAS, article 26](https://eur-lex.europa.eu/eli/reg/2014/910/oj)).
+- A file is saved only if it is your original, byte for byte, followed by a new valid signature. Existing files are never
+  overwritten.
+- `verify` checks that the document is intact. It does not check who issued the certificate. For that, use the
+  [official validator](https://validador.autenticacao.gov.pt/validation).
+- `assinar` itself sends nothing over the network. The official app talks to the government's service.
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Limits
+
+- 100 PDFs per batch, which is the app's own limit. Encrypted PDFs are not accepted.
+- The visible seal goes in the same place on every PDF in a batch.
+- Autenticação.gov must be closed before you start.
+
+## Scripts and AI agents
+
+`--dry-run --json` lists what would be signed, and `verify --json` gives a report to check. An agent can prepare the files
+and run `assinar`; the person signing reviews them, enters the PIN and approves.
+
+## How it works
+
+Signing with Chave Móvel Digital from your own program requires an agreement and certification from the Portuguese state.
+The official app already has both, and it accepts files on its command line. `assinar` builds on that, so there is no
+unofficial access to the service and nothing to register for.
+
+## Contributing
+
+Bug reports and pull requests are welcome in English or Portuguese. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+This is an independent project, not affiliated with AMA, ARTE or the Portuguese state. [MIT licence](LICENSE).
