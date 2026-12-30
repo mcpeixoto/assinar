@@ -1,0 +1,22 @@
+# Contributing
+
+Issues and pull requests are welcome in English or Portuguese. *Podes escrever em português.*
+
+```bash
+git clone https://github.com/mcpeixoto/assinar && cd assinar
+uv run pytest -q
+uv run ruff check .
+uv run assinar doctor
+```
+
+The tests replace the official app and `pdfsig` with fakes, so they run anywhere and never sign anything.
+
+- **Text for users** goes in `src/assinar/i18n.py`, in English and European Portuguese. A test fails if one is missing.
+  Update both READMEs.
+- **No runtime dependencies.** The standard library and poppler's `pdfsig` are enough so far.
+- **Out of scope:** anything that stores, reads, types or relays the PIN or the confirmation code, or that approves for the
+  signer.
+
+Reports from Linux are especially useful: the output of `assinar doctor`, and whether a batch gets signed.
+
+Never attach a signed document to an issue. It contains your name and civil identification number.

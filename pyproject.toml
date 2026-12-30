@@ -1,24 +1,48 @@
 [project]
 name = "assinar"
-version = "0.1.0"
-description = "Sign PDFs in batch with Portugal's Chave Móvel Digital, through the official Autenticação.gov app"
+dynamic = ["version"]
+description = "Sign and verify PDFs with Portugal's Chave Móvel Digital from the command line, through the official Autenticação.gov app"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
+keywords = ["chave-movel-digital", "autenticacao-gov", "digital-signature", "eidas", "pades", "pdf", "portugal"]
+classifiers = [
+  "Environment :: Console",
+  "Natural Language :: English",
+  "Natural Language :: Portuguese",
+  "Operating System :: MacOS",
+  "Topic :: Security :: Cryptography",
+]
+
+[project.urls]
+Repository = "https://github.com/mcpeixoto/assinar"
+Changelog = "https://github.com/mcpeixoto/assinar/blob/main/CHANGELOG.md"
 
 [project.scripts]
-assinar = "assinar:main"
+assinar = "assinar.cli:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.version]
+path = "src/assinar/__init__.py"
+
 [tool.hatch.build.targets.wheel]
-include = ["assinar.py"]
+packages = ["src/assinar"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.pt.md", "CHANGELOG.md"]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "ruff>=0.8"]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
