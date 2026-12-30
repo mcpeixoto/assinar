@@ -11,16 +11,16 @@ para assinar  Formulário.pdf
 para assinar  Proposta de preço.pdf
 destino       /Users/ana/proposta/signed
 
-Na janela que abriu:
-  1. confere os PDFs e a posição do selo;
-  2. escolhe «Assinar com Chave Móvel Digital» e põe o número e o PIN;
-  3. aprova na app Autenticação.gov do telemóvel, ou pede um SMS e escreve o código.
+PIN de assinatura (ao escrevê-lo, assinas os PDFs acima):
+A abrir a Autenticação.gov. Não uses o teclado até à próxima linha…
+Aprova no telemóvel. Ou escreve aqui o código de 6 dígitos; `s` envia-o por SMS.
+À espera dos ficheiros assinados…
 ok  /Users/ana/proposta/signed/Formulário.pdf
 ok  /Users/ana/proposta/signed/Proposta de preço.pdf
 ```
 
-O comando abre a app oficial Autenticação.gov com os ficheiros carregados, espera que assines, verifica cada assinatura e
-guarda os PDFs com o nome original.
+Tudo se passa no terminal. A app oficial Autenticação.gov faz a assinatura, escondida. No fim, o `assinar` verifica cada
+assinatura e guarda os PDFs com o nome original.
 
 ## Instalar
 
@@ -33,7 +33,10 @@ uv tool install git+https://github.com/mcpeixoto/assinar
 assinar diagnostico
 ```
 
-Em Linux deve funcionar se o `eidguiV2` estiver no `PATH`, mas ainda ninguém testou. Windows não é suportado.
+Na primeira vez, autoriza o teu terminal em **Definições do Sistema › Privacidade e Segurança › Acessibilidade**. É o que lhe
+permite comandar a app. Sem essa autorização, usa `--janela` e assina na janela da própria app.
+
+Em Linux só há o modo com janela, que deve funcionar se o `eidguiV2` estiver no `PATH`, mas ainda ninguém testou. Windows não é suportado.
 
 ## Comandos
 
@@ -48,6 +51,7 @@ Opções para assinar:
 
 | Opção | Nome em inglês | O que faz |
 |---|---|---|
+| `--janela` | `-w`, `--window` | Assina na janela da app, onde podes ver os PDFs e mover o selo |
 | `--ver` | `-n`, `--dry-run` | Mostra o que ia assinar e termina |
 | `--subpastas` | `-r`, `--recursive` | Inclui as subpastas e mantém a estrutura |
 | `--destino PASTA` | `-o`, `--output` | Pasta de destino. Por omissão, `signed` ao lado dos PDFs |
@@ -59,17 +63,21 @@ Opções para assinar:
 **Língua.** As mensagens seguem o sistema: português se estiver em português, inglês nos outros casos. Usa `--lang en|pt` para
 uma só vez, ou `assinar definicoes --guardar-lingua pt` para ficar. Os nomes nas duas línguas funcionam sempre.
 
-**Número de telemóvel.** A app esquece o número quando fecha. `assinar definicoes --guardar-numero` guarda-o e, a partir daí,
-fica copiado quando a janela abre.
+**Número de telemóvel.** É pedido de cada vez, a não ser que o guardes com `assinar definicoes --guardar-numero`. O modo
+terminal só aceita números portugueses; com outros, usa `--janela`.
 
 **Códigos de saída.** `0` está tudo assinado ou válido, `1` alguma coisa não está, `2` não foi possível correr, `130` cancelado.
 
 ## Segurança
 
-- O comando nunca pede, lê ou guarda o PIN nem o código de confirmação. O PIN escreve-se na janela oficial.
-- A aprovação não se pode automatizar, e contribuições nesse sentido serão recusadas. Uma assinatura qualificada vale como
-  a manuscrita e tem de ficar sob o controlo exclusivo de quem assina
+- No modo terminal, escreves o PIN no `assinar`, que o põe uma única vez no campo da app oficial. Não aparece no ecrã, não é
+  guardado nem registado, e não se pode passar como argumento. Com `--janela`, o `assinar` nunca vê o PIN.
+- Um PIN errado nunca é repetido automaticamente, porque várias tentativas falhadas bloqueiam a chave.
+- A aprovação é sempre tua, no telemóvel ou com o código do SMS. Contribuições para guardar o PIN ou automatizar a aprovação
+  serão recusadas: uma assinatura qualificada vale como a manuscrita e tem de ficar sob o controlo exclusivo de quem assina
   ([eIDAS, artigo 26.º](https://eur-lex.europa.eu/eli/reg/2014/910/oj)).
+- A permissão de Acessibilidade deixa o terminal, e tudo o que nele corre, comandar outras apps. Se não a quiseres dar, usa
+  `--janela`.
 - Um ficheiro só é guardado se for o original, byte por byte, seguido de uma assinatura nova e válida. Nada é escrito por
   cima de ficheiros existentes.
 - `verificar` confirma que o documento está intacto. Não confirma quem emitiu o certificado. Para isso, usa o
@@ -81,13 +89,14 @@ Para comunicar uma vulnerabilidade, vê o [SECURITY.md](SECURITY.md).
 ## Limites
 
 - 100 PDFs por lote, o limite da própria app. PDFs encriptados não são aceites.
-- O selo visível fica no mesmo sítio em todos os PDFs do lote.
+- O selo visível fica no mesmo sítio em todos os PDFs do lote. O modo terminal usa a posição proposta pela app.
+- A app vem para a frente durante alguns segundos ao abrir. Se escreveres nessa altura, o `assinar` pode parar sem assinar.
 - A Autenticação.gov tem de estar fechada antes de começares.
 
 ## Scripts e agentes de IA
 
 `--ver --json` lista o que ia ser assinado, e `verificar --json` dá um relatório para conferir. Um agente pode preparar os
-ficheiros e correr o `assinar`; quem assina confere-os, põe o PIN e aprova.
+ficheiros; quem assina confere-os, põe o PIN e aprova. Sem terminal interativo, ou com `--json`, abre-se a janela da app.
 
 ## Como funciona
 

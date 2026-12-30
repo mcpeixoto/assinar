@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import __version__, app, config, i18n, signing, verify
+from . import __version__, app, ax, config, i18n, signing, terminal, verify
 from .errors import AssinarError
 from .i18n import t
 
@@ -43,6 +43,7 @@ def _parser():
     s.add_argument("-m", "--reason", "--motivo", dest="reason", metavar="TEXT", default="", help=t("h_reason"))
     s.add_argument("-l", "--location", "--local", dest="location", metavar="TEXT", default="", help=t("h_location"))
     s.add_argument("-t", "--timestamp", "--selo", dest="timestamp", action="store_true", help=t("h_timestamp"))
+    s.add_argument("-w", "--window", "--janela", dest="window", action="store_true", help=t("h_window"))
     s.add_argument("-n", "--dry-run", "--ver", dest="dry_run", action="store_true", help=t("h_dry"))
     s.add_argument("--json", action="store_true", help=t("h_json"))
 
@@ -105,11 +106,18 @@ def run_sign(o):
             raise AssinarError("no_app")
         if app.running():
             raise AssinarError("app_open")
-        say(t("steps"))
-        phone = config.load().get("phone")
-        if phone and _clipboard(phone):
-            say(t("phone_copied"))
-        failures, leftovers = signing.sign(todo, program, o.reason, o.location, o.timestamp)
+        session = None
+        if terminal.available() and not o.window and not o.json:
+            if not ax.trusted():
+                raise AssinarError("no_access")
+            say("")
+            session = terminal.Session(*terminal.ask(), say)
+        else:
+            say(t("steps"))
+            phone = config.load().get("phone")
+            if phone and _clipboard(phone):
+                say(t("phone_copied"))
+        failures, leftovers = signing.sign(todo, program, o.reason, o.location, o.timestamp, session=session)
         for pdf, target in todo.items():
             if pdf in failures:
                 key, values = failures[pdf]
@@ -162,6 +170,8 @@ def run_doctor(_):
             (closed, "d_closed", t("yes" if closed else "no"))]
     for good, key, text in rows:
         print(f"{'✓' if good else '✗'} {t(key)}: {text}")
+    if sys.platform == "darwin":
+        print(f"{'✓' if ax.trusted() else '-'} {t('d_access')}: {t('yes' if ax.trusted() else 'no')}")
     print(f"- {t('d_phone')}: {t('yes' if config.load().get('phone') else 'no')}")
     return 0 if all(r[0] for r in rows) else 1
 
