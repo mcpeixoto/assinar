@@ -101,6 +101,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(terminal.time, "monotonic", lambda: clock.now)
     monkeypatch.setattr(terminal.time, "sleep", lambda s: setattr(clock, "now", clock.now + s))
     monkeypatch.setattr(config, "PATH", tmp_path / "config.json")
+    monkeypatch.setenv("ASSINAR_LANG", "en")
     i18n.use("en")
     w.session = terminal.Session("912345678", PIN, w.said.append)
     w.process = SimpleNamespace(pid=1, poll=lambda: None)
@@ -221,7 +222,7 @@ class FakeEnclave:
 @pytest.fixture
 def enclave(monkeypatch):
     monkeypatch.setattr(vault, "_Security", FakeEnclave)
-    monkeypatch.setattr(vault.sys, "platform", "darwin")
+    monkeypatch.setattr(vault, "sys", SimpleNamespace(platform="darwin"))
     monkeypatch.setattr(FakeEnclave, "allowed", True)
 
 
