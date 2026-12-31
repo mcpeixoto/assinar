@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 (2026-12-31)
+
+- Signing happens in the background: the app works out of sight, and the keyboard goes straight back to whatever you were
+  using. In a rehearsal it was away for about 70 ms in all.
+- `assinar config --setup` saves your phone number and PIN once. The PIN is encrypted with a Secure Enclave key that only
+  Touch ID unlocks, and is deleted if the service rejects it.
+- The seal goes at the bottom of the last page. Use `--window` to put it somewhere else.
+- A busy Mac no longer makes the app miss its starting time.
+
 ## 0.3.0 (2026-12-30)
 
 - Sign without leaving the terminal on macOS: `assinar` asks for the PIN, operates the hidden official app, and takes the SMS

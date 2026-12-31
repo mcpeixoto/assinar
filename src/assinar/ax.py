@@ -1,12 +1,22 @@
-"""The few macOS Accessibility calls needed to operate the official app, through ctypes."""
+"""The few macOS calls needed to operate the official app without disturbing the user, through ctypes."""
 import ctypes
 import ctypes.util
+import struct
 import time
 from ctypes import byref, c_bool, c_double, c_int32, c_long, c_uint16, c_uint32, c_void_p
 
 UTF8 = 0x08000100
-TAB, RETURN = 48, 36
+TAB, RETURN, LEFT, RIGHT, DOWN = 48, 36, 123, 124, 125
 _libs = None
+
+
+class Process(ctypes.Structure):
+    """How the window server names a process."""
+    _fields_ = [("high", c_uint32), ("low", c_uint32)]
+
+
+class Point(ctypes.Structure):
+    _fields_ = [("x", c_double), ("y", c_double)]
 
 
 def _load():
@@ -23,6 +33,10 @@ def _load():
             (ax, "AXUIElementSetMessagingTimeout", c_int32, c_void_p, ctypes.c_float),
             (ax, "CGEventCreateKeyboardEvent", c_void_p, c_void_p, c_uint16, c_bool),
             (ax, "CGEventPostToPid", None, c_int32, c_void_p),
+            (ax, "AXValueCreate", c_void_p, c_uint32, c_void_p),
+            (ax, "_AXUIElementGetWindow", c_int32, c_void_p, c_void_p),
+            (ax, "GetProcessForPID", c_int32, c_int32, c_void_p),
+            (ax, "GetProcessPID", c_int32, c_void_p, c_void_p),
             (cf, "CFStringCreateWithBytes", c_void_p, c_void_p, ctypes.c_char_p, c_long, c_uint32, c_bool),
             (cf, "CFStringGetCString", c_bool, c_void_p, ctypes.c_char_p, c_long, c_uint32),
             (cf, "CFStringGetLength", c_long, c_void_p),
@@ -56,7 +70,41 @@ def type_key(pid, code):
         event = ax.CGEventCreateKeyboardEvent(None, code, down)
         ax.CGEventPostToPid(pid, event)
         cf.CFRelease(event)
-        time.sleep(0.03)
+        time.sleep(0.01)
+
+
+def _skylight():
+    """The window server. Private, so callers must cope with it changing: every use is checked by its effect."""
+    return ctypes.CDLL("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight")
+
+
+def front_pid():
+    process, pid = Process(), c_int32()
+    _skylight()._SLPSGetFrontProcess(byref(process))
+    _load()[0].GetProcessPID(byref(process), byref(pid))
+    return pid.value
+
+
+def set_front(pid):
+    process = Process()
+    _load()[0].GetProcessForPID(pid, byref(process))
+    _skylight()._SLPSSetFrontProcessWithOptions(byref(process), c_uint32(0), c_uint32(0x200))
+
+
+def focus_behind(pid, window):
+    """Let a window take keys sent to its own process while another app keeps the screen and the keyboard."""
+    process, number = Process(), c_uint32()
+    ax, _ = _load()
+    ax.GetProcessForPID(pid, byref(process))
+    ax._AXUIElementGetWindow(window.ref, byref(number))
+    active, key = bytearray(0xF8), bytearray(0xF8)
+    active[0x04], active[0x08], active[0x8A] = 0xF8, 0x0D, 1
+    active[0x3C:0x40] = key[0x3C:0x40] = struct.pack("<I", number.value)
+    key[0x04], key[0x3A], key[0x20:0x30] = 0xF8, 0x10, b"\xff" * 16
+    post = _skylight().SLPSPostEventRecordTo
+    post(byref(process), (ctypes.c_uint8 * 0xF8)(*active))
+    for key[0x08] in (1, 2):
+        post(byref(process), (ctypes.c_uint8 * 0xF8)(*key))
 
 
 class Element:
@@ -95,6 +143,13 @@ class Element:
             cf.CFRelease(text)
         cf.CFRelease(key)
         return error == 0
+
+    def move(self, x, y):
+        ax, cf = _load()
+        key, value = _string("AXPosition"), ax.AXValueCreate(1, byref(Point(x, y)))  # kAXValueCGPointType
+        ax.AXUIElementSetAttributeValue(self.ref, key, value)
+        cf.CFRelease(value)
+        cf.CFRelease(key)
 
     def press(self):
         ax, cf = _load()
