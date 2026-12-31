@@ -1,24 +1,30 @@
 """Operate the hidden official app, so that signing happens in the terminal.
 
-The signer types the PIN here and it goes straight into the app's own field, once. It is never stored, logged or sent
-anywhere else. The approval stays with the signer: on the phone, or by typing the SMS code.
+The PIN comes from the signer's keyboard, or from vault.py after Touch ID, and goes into the app's own field once. The
+approval stays with the signer: on the phone, or by typing the SMS code.
 """
+import ctypes
 import getpass
 import os
 import re
 import select
 import subprocess
 import sys
+import threading
 import time
 
-from . import ax, config
+from . import ax, config, vault
 from .errors import AssinarError
 from .i18n import t
 
 SIGN_BUTTON = re.compile("Chave Móvel|Mobile Key", re.I)
-START_S = 120
+LAST_PAGE = re.compile("Última|Last", re.I)
+SEAL = re.compile("selo|seal", re.I)
+TO_THE_EDGE = 12  # each arrow key moves the seal a tenth of the page, and the app stops it at the edge
+OURS = ("/eidguiV2", "/pteiddialogsQTsrv")
+OFFSCREEN = -20000
+START_S = 300  # a busy Mac can take minutes to open it
 QUIET_S = 25  # with no dialog, no message and no signed file for this long, the app has given up
-FIELDS = ("AXTextField", "AXCheckBox", "AXRadioButton")
 
 
 def available():
@@ -31,12 +37,25 @@ def dialogs():
     return [int(p) for p in r.stdout.split()]
 
 
-def ask():
-    """(phone, PIN), asked before the app opens, because it takes the keyboard for a moment."""
-    phone = config.load().get("phone") or config.normalise_phone(input(t("ask_phone")))
-    pin = getpass.getpass(t("ask_pin"))
+def ask_pin(question):
+    pin = getpass.getpass(question)
     if not re.fullmatch(r"[0-9]{4,8}", pin):
         raise AssinarError("bad_pin")
+    return pin
+
+
+def credentials(count, say):
+    """(phone, PIN) for signing `count` files: the saved ones after Touch ID, or typed."""
+    phone = config.load().get("phone")
+    if vault.saved():
+        pin = vault.unlock(t("touch_id", count=count))
+        if pin and phone:
+            return phone, pin
+        say(t("no_touch_id"))
+    phone = phone or config.normalise_phone(input(t("ask_phone")))
+    pin = ask_pin(t("ask_pin"))
+    if not vault.saved():
+        say(t("setup_hint"))
     return phone, pin
 
 
@@ -50,6 +69,35 @@ def typed_line():
     return line.decode(errors="replace").strip()
 
 
+def _path(pid):
+    buffer = ctypes.create_string_buffer(4096)
+    ctypes.CDLL(None).proc_pidpath(pid, buffer, len(buffer))
+    return buffer.value.decode(errors="replace")
+
+
+class KeepFront(threading.Thread):
+    """Give the screen and keyboard straight back whenever the app or one of its windows takes them."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.user, self.done = None, threading.Event()
+
+    def run(self):
+        while not self.done.wait(0.01):
+            pid = ax.front_pid()
+            if pid == self.user:
+                continue
+            if not _path(pid).endswith(OURS):
+                self.user = pid
+            elif self.user:
+                ax.set_front(self.user)
+
+
+def hide(app):
+    if app.get("AXHidden") is False:
+        app.set("AXHidden", True)
+
+
 def _title(element):
     return element.get("AXTitle") or ""
 
@@ -57,7 +105,7 @@ def _title(element):
 class Dialog:
     def __init__(self, pid):
         self.app = ax.Element.application(pid)
-        self.app.set("AXHidden", True)
+        hide(self.app)
         elements = list(self.app.walk())
         self.fields = [e for e in elements if e.get("AXRole") == "AXTextField"]
         self.country = next((_title(e) for e in elements if e.get("AXRole") == "AXPopUpButton"), None)
@@ -96,16 +144,25 @@ class Session:
         self.handled, self.older, self.before = {}, set(), set()
         self.coded = self.waiting = False
         self.pid = self.app = self.quiet_since = None
+        self.front = KeepFront()
 
     def start(self, process):
         self.older = set(dialogs())
         self.pid, self.app = process.pid, ax.Element.application(process.pid)
+        self.front.start()
         self.say(t("t_opening"))
         button = self._button(process)
         self.before = self._texts()
+        window = (self.app.get("AXWindows") or [None])[0]
+        if window is None:
+            raise AssinarError("app_changed")
+        window.move(OFFSCREEN, OFFSCREEN)  # keys do not reach a hidden window, so it works out of sight instead
         self.app.set("AXHidden", False)
         try:
-            self._press(button)
+            self._place_seal(window)
+            self._reach(window, button)
+            ax.type_key(self.pid, ax.RETURN)
+            time.sleep(0.3)
         finally:
             self.app.set("AXHidden", True)
         self.quiet_since = time.monotonic()
@@ -113,33 +170,42 @@ class Session:
     def _button(self, process):
         deadline = time.monotonic() + START_S
         while process.poll() is None and time.monotonic() < deadline:
-            self.app.set("AXHidden", True)
-            for e in self.app.walk():
-                if e.get("AXRole") == "AXButton" and SIGN_BUTTON.search(_title(e)) and e.get("AXEnabled"):
-                    return e
+            hide(self.app)
+            found = self._find("AXButton", SIGN_BUTTON)
+            if found and found.get("AXEnabled"):
+                return found
             time.sleep(0.3)
         raise AssinarError("app_closed" if process.poll() is not None else "app_changed")
 
-    def _settings(self):
-        return {_title(e): e.get("AXValue") for e in self.app.walk() if e.get("AXRole") in FIELDS}
+    def _find(self, role, title):
+        return next((e for e in self.app.walk() if e.get("AXRole") == role and title.search(_title(e))), None)
 
-    def _press(self, button):
-        """The app ignores accessibility clicks on this button, so reach it with Tab and press Return."""
-        before = self._settings()
-        for _ in range(80):
-            if not self.app.get("AXFrontmost"):
-                self.app.set("AXFrontmost", True)
+    def _reach(self, window, element):
+        """Move the app's own focus with Tab: it ignores accessibility clicks on buttons."""
+        for attempt in range(80):
+            if element.get("AXFocused"):
+                return
+            if attempt % 10 == 0:
+                ax.focus_behind(self.pid, window)
                 time.sleep(0.2)
-            if button.get("AXFocused"):
-                break
             ax.type_key(self.pid, ax.TAB)
             time.sleep(0.06)
-        else:
+        raise AssinarError("app_changed")
+
+    def _place_seal(self, window):
+        """Last page, at the bottom, one step in from the left."""
+        last, seal = self._find("AXCheckBox", LAST_PAGE), self._find("AXGroup", SEAL)
+        if not last or not seal:
             raise AssinarError("app_changed")
-        after = self._settings()
-        if any(after[k] != v for k, v in before.items() if k in after):
-            raise AssinarError("keys_mixed")  # something typed meanwhile landed in the app
-        ax.type_key(self.pid, ax.RETURN)
+        if not last.get("AXValue"):
+            last.press()
+            time.sleep(1)
+            if not last.get("AXValue"):
+                raise AssinarError("app_changed")
+        self._reach(window, seal)
+        for key in [ax.DOWN] * TO_THE_EDGE + [ax.LEFT] * TO_THE_EDGE + [ax.RIGHT]:
+            self._reach(window, seal)
+            ax.type_key(self.pid, key)
 
     def _texts(self):
         texts = []
@@ -204,6 +270,8 @@ class Session:
         if self.pin is None and quiet > 4:
             message = " ".join(sorted(self._texts() - self.before, key=len))
             if message:
+                if "PIN" in message:
+                    vault.forget()  # a wrong saved PIN must not be sent again: repeated failures lock the key
                 raise AssinarError("app_says", message=message)
         if quiet > QUIET_S:
             raise AssinarError("app_silent")
@@ -211,6 +279,7 @@ class Session:
     def close(self):
         """Cancel whatever is still open, so that no request is left waiting for approval."""
         self.pin = None
+        self.front.done.set()
         for pid in dialogs():
             if pid not in self.older:
                 dialog = Dialog(pid)

@@ -13,15 +13,15 @@ to sign         Form.pdf
 to sign         Price proposal.pdf
 output          /Users/ana/bid/signed
 
-Signature PIN (entering it signs the PDFs above):
-Opening Autenticação.gov. Leave the keyboard alone until the next line…
+Preparing the signature in the background…
 Approve on your phone. Or type the 6-digit code here; `s` sends it by SMS.
 Waiting for the signed files…
 ok  /Users/ana/bid/signed/Form.pdf
 ok  /Users/ana/bid/signed/Price proposal.pdf
 ```
 
-Everything happens in the terminal. The official Autenticação.gov desktop app does the signing, hidden. `assinar`
+Touch ID, then approve on your phone. The official Autenticação.gov desktop app does the signing in the background, without
+interrupting you. `assinar`
 (Portuguese for *to sign*) then checks every signature and saves the results under their original names.
 
 ## Install
@@ -33,6 +33,7 @@ You need macOS, the [Autenticação.gov app](https://www.autenticacao.gov.pt/cc-
 brew install poppler uv
 uv tool install git+https://github.com/mcpeixoto/assinar
 assinar doctor
+assinar config --setup   # phone number and PIN, once
 ```
 
 The first time, allow your terminal under **System Settings › Privacy & Security › Accessibility**. That is what lets it
@@ -66,17 +67,22 @@ Options for signing:
 **Language.** Messages follow your system: Portuguese if it is in Portuguese, English otherwise. Use `--lang en|pt` for one
 run, or `assinar config --set-lang pt` to keep it. Both sets of names always work.
 
-**Phone number.** You are asked for it each time unless you save it with `assinar config --set-phone`. The terminal mode only
-takes Portuguese numbers; for others, use `--window`.
+**Phone number and PIN.** `assinar config --setup` saves both, and from then on Touch ID is enough. `--forget-pin` and
+`--forget-phone` undo it. Without it, `assinar` asks each time. The terminal mode only takes Portuguese numbers; for others,
+use `--window`.
+
+**Seal.** It goes at the bottom of the last page. To put it somewhere else, use `--window`.
 
 **Exit codes.** `0` everything is signed or valid, `1` something is not, `2` it could not run, `130` cancelled.
 
 ## Security
 
-- In the terminal mode you type the PIN into `assinar`, which puts it once into the official app's own field. It is not
-  shown, stored or logged, and cannot be passed as an argument. With `--window`, `assinar` never sees the PIN.
-- A wrong PIN is never retried automatically, because repeated failures lock the key.
-- The approval is always yours, on the phone or with the SMS code. Pull requests that store the PIN or automate the approval
+- The PIN goes once into the official app's own field. It is never shown or logged, and cannot be passed as an argument.
+  With `--window`, `assinar` never sees it.
+- Saving the PIN is optional. It is encrypted with a key in this Mac's Secure Enclave that only Touch ID unlocks, and that
+  stops working if the enrolled fingerprints change. Check that the terms of your Chave Móvel Digital let you save it.
+- A wrong PIN is never retried, because repeated failures lock the key. If it was a saved one, it is deleted.
+- The approval is always yours, on the phone or with the SMS code. Pull requests that skip Touch ID or automate the approval
   will be declined: a qualified signature is worth the same as a handwritten one and must stay under the signer's sole
   control ([eIDAS, article 26](https://eur-lex.europa.eu/eli/reg/2014/910/oj)).
 - The Accessibility permission lets your terminal, and everything you run in it, operate other apps. If you would rather not
@@ -92,8 +98,9 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 ## Limits
 
 - 100 PDFs per batch, which is the app's own limit. Encrypted PDFs are not accepted.
-- The visible seal goes in the same place on every PDF in a batch. The terminal mode uses the position the app proposes.
-- The app comes to the front for a few seconds as it opens. If you type then, `assinar` may stop without signing.
+- The visible seal goes in the same place on every PDF in a batch.
+- The terminal mode depends on the layout of app 3.16.1 and on private macOS functions. If an update breaks it, use
+  `--window`.
 - Autenticação.gov must be closed before you start.
 
 ## Scripts and AI agents

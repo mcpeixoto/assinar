@@ -14,8 +14,8 @@ The tests replace the official app and `pdfsig` with fakes, so they run anywhere
 - **Text for users** goes in `src/assinar/i18n.py`, in English and European Portuguese. A test fails if one is missing.
   Update both READMEs.
 - **No runtime dependencies.** The standard library and poppler's `pdfsig` are enough so far.
-- **Out of scope:** anything that stores or logs the PIN or the confirmation code, takes them from anywhere but the signer's
-  keyboard, or approves for the signer.
+- **Out of scope:** anything that logs the PIN or the confirmation code, stores the PIN outside `vault.py` or opens it without
+  Touch ID, or approves for the signer.
 
 The terminal mode depends on the app's layout (written against 3.16.1). `src/assinar/terminal.py` stops rather than guess
 when something is not where it should be.

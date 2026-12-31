@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import __version__, app, ax, config, i18n, signing, terminal, verify
+from . import __version__, app, ax, config, i18n, signing, terminal, vault, verify
 from .errors import AssinarError
 from .i18n import t
 
@@ -57,6 +57,8 @@ def _parser():
 
     c = add("config")
     c.set_defaults(run=run_config)
+    c.add_argument("--setup", "--configurar", dest="setup", action="store_true", help=t("h_setup"))
+    c.add_argument("--forget-pin", "--apagar-pin", dest="forget_pin", action="store_true", help=t("h_forget_pin"))
     c.add_argument("--set-phone", "--guardar-numero", dest="set_phone", action="store_true", help=t("h_set_phone"))
     c.add_argument("--forget-phone", "--apagar-numero", dest="forget_phone", action="store_true",
                    help=t("h_forget_phone"))
@@ -111,7 +113,7 @@ def run_sign(o):
             if not ax.trusted():
                 raise AssinarError("no_access")
             say("")
-            session = terminal.Session(*terminal.ask(), say)
+            session = terminal.Session(*terminal.credentials(len(todo), say), say)
         else:
             say(t("steps"))
             phone = config.load().get("phone")
@@ -177,19 +179,29 @@ def run_doctor(_):
 
 
 def run_config(o):
-    if o.set_phone:
+    if o.setup or o.set_phone:
         # Asked for, not taken as an argument, so it stays out of the shell history.
         config.update(phone=config.normalise_phone(input(t("ask_phone"))))
+    if o.setup:
+        pin = terminal.ask_pin(t("ask_pin_setup"))
+        if pin != terminal.ask_pin(t("ask_pin_again")):
+            raise AssinarError("pins_differ")
+        if not vault.save(pin):
+            raise AssinarError("no_enclave")
+        print(t("pin_saved"))
+    if o.forget_pin:
+        vault.forget()
     if o.forget_phone:
         config.update(phone=None)
     if o.set_lang:
         config.update(lang=o.set_lang)
         i18n.use(o.set_lang)
-    if o.set_phone or o.forget_phone or o.set_lang:
+    if o.setup or o.set_phone or o.forget_phone or o.set_lang:
         print(t("saved", path=config.PATH))
     saved = config.load()
     phone = saved.get("phone")
     print(f"{t('c_phone')}: {'•••••• ' + phone[-3:] if phone else t('no')}")
+    print(f"PIN: {t('c_pin') if vault.saved() else t('no')}")
     print(f"{t('c_lang')}: {saved.get('lang') or t('c_auto')}")
     return 0
 

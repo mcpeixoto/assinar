@@ -1,4 +1,4 @@
-"""User settings. Deliberately has no field for the signature PIN."""
+"""User settings. The signature PIN is not one of them: see vault.py."""
 import json
 import os
 import re
